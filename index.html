@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>门店装修进度跟踪表</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    background: #f4f6f9;
+    color: #333;
+    padding: 16px 12px 40px;
+    min-height: 100vh;
+  }
+
+  .page-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: #1a3a5c;
+    text-align: center;
+    padding: 20px 0 6px;
+    letter-spacing: 1px;
+  }
+  .page-subtitle {
+    text-align: center;
+    font-size: 13px;
+    color: #888;
+    margin-bottom: 16px;
+  }
+
+  /* ===== Summary Cards ===== */
+  .summary-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .summary-card {
+    flex: 1;
+    min-width: 60px;
+    background: #fff;
+    border-radius: 10px;
+    padding: 10px 4px;
+    text-align: center;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  }
+  .summary-card .num { font-size: 22px; font-weight: 700; line-height: 1.3; }
+  .summary-card .label { font-size: 11px; color: #888; margin-top: 2px; }
+  .card-total  .num { color: #1a3a5c; }
+  .card-done   .num { color: #548235; }
+  .card-ongoing .num { color: #2e75b6; }
+  .card-pending .num { color: #999; }
+  .card-delayed .num { color: #c00000; }
+
+  /* ===== Legend ===== */
+  .legend {
+    background: #fff;
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    font-size: 12px;
+    line-height: 1.8;
+    color: #555;
+  }
+  .legend strong { color: #333; }
+  .tag { display: inline-block; padding: 0 6px; border-radius: 4px; margin: 0 2px; font-size: 11px; }
+  .tag-pending { background: #f2f2f2; color: #999; }
+  .tag-ongoing { background: #daeef3; color: #2e75b6; }
+  .tag-done    { background: #e2efda; color: #548235; }
+  .tag-delayed { background: #fce4ec; color: #c00000; font-weight: 600; }
+
+  .hint-important {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #c00000;
+    padding: 6px 10px;
+    background: #fff5f5;
+    border-radius: 6px;
+    border-left: 3px solid #c00000;
+  }
+
+  /* ===== Action Bar ===== */
+  .action-bar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: none;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .btn-primary { background: #1a3a5c; color: #fff; }
+  .btn-primary:hover { background: #264d78; }
+  .btn-outline { background: #fff; color: #1a3a5c; border: 1.5px solid #1a3a5c; }
+  .btn-outline:hover { background: #f0f4ff; }
+  .btn-sm { padding: 4px 10px; font-size: 11px; border-radius: 6px; }
+  .btn-danger-outline { background: #fff; color: #c00000; border: 1.5px solid #c00000; }
+  .btn-danger-outline:hover { background: #fff5f5; }
+  .btn-xs { padding: 2px 8px; font-size: 10px; border-radius: 5px; }
+
+  /* ===== Table ===== */
+  .table-wrap {
+    background: #fff;
+    border-radius: 10px;
+    overflow-x: auto;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    margin-bottom: 20px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    min-width: 820px;
+  }
+  thead th {
+    background: #1a3a5c;
+    color: #fff;
+    padding: 10px 5px;
+    font-weight: 600;
+    font-size: 12px;
+    text-align: center;
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  tbody td {
+    padding: 8px 5px;
+    border-bottom: 1px solid #e8edf4;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  /* ===== Project Row ===== */
+  .project-row {
+    background: #eef2f8 !important;
+    border-top: 2px solid #c8d2e4;
+  }
+  .project-row td { padding: 10px 5px; }
+
+  .project-name-cell {
+    text-align: left;
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .toggle-icon {
+    display: inline-block;
+    width: 18px;
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+    color: #1a3a5c;
+    font-size: 13px;
+    transition: transform .2s;
+    vertical-align: middle;
+  }
+  .toggle-icon.collapsed { transform: rotate(-90deg); }
+
+  .project-actions {
+    display: inline-flex;
+    gap: 3px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+
+  /* ===== Sub-item row ===== */
+  .sub-row { background: #fff; }
+  .sub-row.hidden { display: none; }
+  .sub-row td:first-child {
+    padding-left: 28px !important;
+    color: #999;
+    font-size: 11px;
+  }
+  .sub-row .sub-indent {
+    display: inline-block;
+    width: 18px;
+    color: #bbb;
+    font-size: 11px;
+    text-align: center;
+  }
+
+  /* status badge */
+  .status-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    min-width: 60px;
+  }
+  .sb-pending { background: #f2f2f2; color: #999; }
+  .sb-ongoing { background: #daeef3; color: #2e75b6; }
+  .sb-done    { background: #e2efda; color: #548235; }
+  .sb-delayed { background: #fce4ec; color: #c00000; font-weight: 600; }
+
+  .status-wrap { position: relative; display: inline-block; }
+  .status-menu {
+    display: none;
+    position: absolute;
+    z-index: 10;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.18);
+    padding: 4px 0;
+    min-width: 80px;
+  }
+  .status-menu.show { display: block; }
+  .status-menu .opt {
+    padding: 6px 14px;
+    cursor: pointer;
+    font-size: 12px;
+    white-space: nowrap;
+    transition: background .15s;
+  }
+  .status-menu .opt:hover { background: #f0f4ff; }
+
+  /* Inputs */
+  .table-input {
+    border: 1px solid #d0d5e0;
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-size: 12px;
+    width: 100%;
+    max-width: 110px;
+    font-family: inherit;
+    background: #fff;
+    transition: border .15s;
+  }
+  .table-input:focus { outline: none; border-color: #1a3a5c; box-shadow: 0 0 0 2px rgba(26,58,92,.12); }
+  .table-input-sm { max-width: 70px; }
+  .table-input-note { min-width: 70px; }
+  .table-input-wide { max-width: 130px; }
+
+  .empty-hint {
+    color: #ccc;
+    font-size: 13px;
+    padding: 30px 20px;
+    text-align: center;
+  }
+
+  .project-sub-count {
+    font-size: 10px;
+    color: #888;
+    margin-left: 4px;
+  }
+
+  /* ===== Guide ===== */
+  .guide {
+    background: #fff;
+    border-radius: 10px;
+    padding: 16px 14px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    font-size: 13px;
+    line-height: 1.9;
+  }
+  .guide h3 { font-size: 16px; color: #1a3a5c; margin-bottom: 10px; }
+  .guide ol { padding-left: 20px; margin-bottom: 10px; }
+  .guide ol li { margin-bottom: 6px; }
+  .guide .tip { background: #f0f7ff; border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: 12px; }
+
+  .footer {
+    text-align: center;
+    font-size: 11px;
+    color: #bbb;
+    margin-top: 20px;
+    padding: 10px 0;
+  }
+
+  /* Modal */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top:0; left:0; right:0; bottom:0;
+    background: rgba(0,0,0,.4);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal-box {
+    background: #fff;
+    border-radius: 14px;
+    padding: 20px;
+    width: 90%;
+    max-width: 380px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.2);
+  }
+  .modal-box h3 { font-size: 16px; margin-bottom: 14px; color: #1a3a5c; }
+  .modal-box label { display: block; font-size: 13px; font-weight: 600; color: #555; margin-bottom: 4px; }
+  .modal-box input, .modal-box textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1.5px solid #d0d5e0;
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: inherit;
+    margin-bottom: 12px;
+  }
+  .modal-box input:focus, .modal-box textarea:focus { border-color: #1a3a5c; outline: none; }
+  .modal-box textarea { resize: vertical; min-height: 50px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+  .modal-actions .btn { min-width: 70px; justify-content: center; }
+
+  @media (max-width: 480px) {
+    body { padding: 10px 6px; }
+    .page-title { font-size: 18px; }
+    .summary-card .num { font-size: 18px; }
+    .summary-card .label { font-size: 10px; }
+    table { min-width: 750px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page-title">🏗️ 门店装修进度跟踪表</div>
+<div class="page-subtitle">品牌采销 · 进度管理工具</div>
+
+<!-- Summary -->
+<div class="summary-row" id="summaryRow">
+  <div class="summary-card card-total"><div class="num" id="sTotal">0</div><div class="label">总项目</div></div>
+  <div class="summary-card card-done"><div class="num" id="sDone">0</div><div class="label">已完成</div></div>
+  <div class="summary-card card-ongoing"><div class="num" id="sOngoing">0</div><div class="label">进行中</div></div>
+  <div class="summary-card card-pending"><div class="num" id="sPending">0</div><div class="label">待开始</div></div>
+  <div class="summary-card card-delayed"><div class="num" id="sDelayed">0</div><div class="label">已延迟</div></div>
+</div>
+
+<!-- Legend -->
+<div class="legend">
+  <strong>📌 使用说明</strong><br>
+  <span class="tag tag-pending">待开始</span> 尚未启动 &nbsp;|&nbsp;
+  <span class="tag tag-ongoing">进行中</span> 已开始 &nbsp;|&nbsp;
+  <span class="tag tag-done">已完成</span> 已送达门店 &nbsp;|&nbsp;
+  <span class="tag tag-delayed">已延迟⚠️</span> 已超计划时间
+  <div class="hint-important">
+    💡 <strong>项目行直接可填</strong>时间、状态、负责人 &nbsp;·&nbsp; 点 <strong>▶</strong> 可展开看子项目 &nbsp;·&nbsp; 不想分太细，填项目行就够了
+  </div>
+</div>
+
+<!-- Action Bar -->
+<div class="action-bar">
+  <button class="btn btn-primary" onclick="showAddProjectModal()">＋ 新增项目</button>
+  <button class="btn btn-outline" onclick="clearAllData()">🗑️ 清空所有数据</button>
+</div>
+
+<!-- Table -->
+<div class="table-wrap">
+<table id="trackerTable">
+<thead>
+  <tr>
+    <th style="width:24px"></th>
+    <th style="text-align:left;min-width:100px">项目名称</th>
+    <th style="text-align:left;min-width:80px">细节说明</th>
+    <th style="min-width:88px">计划送达时间</th>
+    <th style="min-width:72px">当前进度</th>
+    <th style="min-width:88px">实际送达时间</th>
+    <th style="min-width:56px">负责人</th>
+    <th style="min-width:90px">联系方式</th>
+    <th style="min-width:70px">升级联系人</th>
+    <th style="text-align:left;min-width:80px">备注</th>
+    <th style="width:30px"></th>
+  </tr>
+</thead>
+<tbody id="tableBody"></tbody>
+</table>
+</div>
+
+<!-- Guide -->
+<div class="guide">
+  <h3>📋 使用指南</h3>
+  <p style="color:#888;font-size:12px;margin-bottom:6px;">👤 适合品牌采销使用，不需要懂装修技术细节</p>
+  <ol>
+    <li><strong>填项目行就够了</strong> — 新增项目后，直接在项目行填时间、点状态、写负责人，跟 Excel 一样简单</li>
+    <li><strong>想细分再加子项目</strong> — 点项目名后面的「＋子项目」展开细分，子项目跟着项目一起跟踪</li>
+    <li><strong>更新进度</strong> — 每周点一下状态标签切换：待开始 → 进行中 → 已完成</li>
+    <li><strong>催人</strong> — 看到 <span class="tag tag-delayed" style="margin:0 2px">已延迟⚠️</span> 直接找负责人</li>
+  </ol>
+  <div class="tip">
+    <strong>💡 小技巧</strong><br>
+    • 保存到手机桌面：iOS 分享→添加到主屏幕 / Android 菜单→添加到主屏幕<br>
+    • 只填项目行 = 快速模式；展开子项目 = 精细模式，按需选择<br>
+    • 所有数据自动保存在浏览器本地，关掉不会丢
+  </div>
+</div>
+
+<div class="footer">数据自动保存在浏览器本地 · 装修进度跟踪 v3.0</div>
+
+<!-- Modal: Add Project -->
+<div class="modal-overlay" id="addProjectModal">
+  <div class="modal-box">
+    <h3>＋ 新增项目</h3>
+    <label>项目名称 *</label>
+    <input type="text" id="newProjectName" placeholder="例如：灯箱" />
+    <label>细节说明（可选）</label>
+    <textarea id="newProjectDetail" placeholder="例如：轻钢龙骨：阻燃板/石膏板"></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('addProjectModal')">取消</button>
+      <button class="btn btn-primary" onclick="confirmAddProject()">确定添加</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Add Sub-item -->
+<div class="modal-overlay" id="addSubModal">
+  <div class="modal-box">
+    <h3>＋ 新增子项目</h3>
+    <label>子项目名称 *</label>
+    <input type="text" id="newSubName" placeholder="例如：框架安装" />
+    <label>细节说明（可选）</label>
+    <textarea id="newSubDetail" placeholder="具体做法或要求"></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('addSubModal')">取消</button>
+      <button class="btn btn-primary" onclick="confirmAddSub()">确定添加</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const STORAGE_KEY = 'renovation_tracker_v3';
+
+  /*
+    Data model:
+    projects: [
+      {
+        id: string,
+        name: string,
+        detail: string,
+        expanded: boolean,
+        // Project-level fields (directly editable on project row)
+        planDate: string,
+        actualDate: string,
+        person: string,
+        phone: string,
+        escal: string,
+        note: string,
+        status: 'pending'|'ongoing'|'done'|'delayed',
+        // Sub-items (optional, for finer tracking)
+        subs: [ { id, name, detail, planDate, actualDate, person, phone, escal, note, status } ]
+      }
+    ]
+  */
+
+  const statusMap = {
+    pending: { label: '待开始',    cls: 'sb-pending' },
+    ongoing: { label: '进行中',    cls: 'sb-ongoing' },
+    done:    { label: '已完成',    cls: 'sb-done' },
+    delayed: { label: '已延迟⚠️', cls: 'sb-delayed' },
+  };
+
+  let projects = [];
+  let pendingSubProjectId = null;
+
+  // ===== Storage =====
+  function loadData() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch(e) {}
+    return getDefaultData();
+  }
+
+  function getDefaultData() {
+    return [
+      mkProj('阻燃板安装', '轻钢龙骨：阻燃板/石膏板', true, [
+        mkSub('阻燃板采购', ''),
+        mkSub('阻燃板安装施工', ''),
+      ]),
+      mkProj('墙板（隔墙）', '', false, [ mkSub('墙板采购', '') ]),
+      mkProj('吊顶', '', false, [ mkSub('吊顶材料筹备', '') ]),
+      mkProj('样柜', '', false, [ mkSub('样柜定制', '') ]),
+      mkProj('灯具', '', false, [ mkSub('灯具采购', '') ]),
+      mkProj('灯箱', '', false, [ mkSub('灯箱制作', '') ]),
+      mkProj('灯箱广告布', '', false, [ mkSub('广告布印制', '') ]),
+      mkProj('广告牌', '', false, [ mkSub('广告牌制作', '') ]),
+      mkProj('墙布', '', false, [ mkSub('墙布选购', '') ]),
+      mkProj('形象墙底板', '', false, [ mkSub('底板材料', '') ]),
+      mkProj('形象墙墙板', '', false, [ mkSub('墙板材料', '') ]),
+      mkProj('开槽', '', false, [ mkSub('开槽施工', '') ]),
+      mkProj('地台/展台', '', false, [ mkSub('展台制作', '') ]),
+      mkProj('灯带', '', false, [ mkSub('灯带采购安装', '') ]),
+      mkProj('软装饰品', '', false, [ mkSub('软装采购', '') ]),
+      mkProj('卫浴引导物料', '擦一擦/试一试/水一水/坐一坐', false, [ mkSub('物料设计',''), mkSub('物料制作','') ]),
+      mkProj('家居引导物料', '请躺躺/请睡一睡/请试睡', false, [ mkSub('物料设计',''), mkSub('物料制作','') ]),
+    ];
+  }
+
+  function mkProj(name, detail, expanded, subs) {
+    return { id: genId(), name, detail, expanded,
+      planDate:'', actualDate:'', person:'', phone:'', escal:'', note:'', status:'pending',
+      subs: subs || []
+    };
+  }
+  function mkSub(name, detail) {
+    return { id: genId(), name, detail, planDate:'', actualDate:'', person:'', phone:'', escal:'', note:'', status:'pending' };
+  }
+
+  function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(projects)); }
+  function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+  // ===== Modals =====
+  window.showAddProjectModal = function() {
+    document.getElementById('newProjectName').value = '';
+    document.getElementById('newProjectDetail').value = '';
+    document.getElementById('addProjectModal').classList.add('show');
+    setTimeout(() => document.getElementById('newProjectName').focus(), 100);
+  };
+  window.closeModal = function(id) {
+    document.getElementById(id).classList.remove('show');
+  };
+  window.confirmAddProject = function() {
+    const name = document.getElementById('newProjectName').value.trim();
+    if (!name) { alert('请输入项目名称'); return; }
+    const detail = document.getElementById('newProjectDetail').value.trim();
+    projects.push(mkProj(name, detail, true, []));
+    saveData();
+    renderAll();
+    closeModal('addProjectModal');
+  };
+
+  window.showAddSubModal = function(projectId) {
+    pendingSubProjectId = projectId;
+    document.getElementById('newSubName').value = '';
+    document.getElementById('newSubDetail').value = '';
+    document.getElementById('addSubModal').classList.add('show');
+    setTimeout(() => document.getElementById('newSubName').focus(), 100);
+  };
+  window.confirmAddSub = function() {
+    const name = document.getElementById('newSubName').value.trim();
+    if (!name) { alert('请输入子项目名称'); return; }
+    const detail = document.getElementById('newSubDetail').value.trim();
+    const proj = projects.find(p => p.id === pendingSubProjectId);
+    if (proj) {
+      proj.subs.push(mkSub(name, detail));
+      proj.expanded = true;
+      saveData();
+      renderAll();
+    }
+    closeModal('addSubModal');
+  };
+
+  // ===== Delete =====
+  window.deleteProject = function(projectId) {
+    if (!confirm('确定要删除这个项目吗？（子项目也会一并删除）')) return;
+    projects = projects.filter(p => p.id !== projectId);
+    saveData();
+    renderAll();
+  };
+  window.deleteSub = function(projectId, subId) {
+    if (!confirm('确定要删除这个子项目吗？')) return;
+    const proj = projects.find(p => p.id === projectId);
+    if (proj) { proj.subs = proj.subs.filter(s => s.id !== subId); saveData(); renderAll(); }
+  };
+
+  // ===== Toggle =====
+  window.toggleExpand = function(projectId) {
+    const proj = projects.find(p => p.id === projectId);
+    if (proj) { proj.expanded = !proj.expanded; saveData(); renderAll(); }
+  };
+
+  // ===== Clear =====
+  window.clearAllData = function() {
+    if (!confirm('确定要清除所有数据吗？此操作不可恢复！')) return;
+    if (!confirm('再次确认？')) return;
+    projects = getDefaultData();
+    saveData();
+    renderAll();
+  };
+
+  // ===== Status helpers =====
+  function aggregateStatus(subs) {
+    if (!subs || subs.length === 0) return null;
+    let hasDelayed = false, hasOngoing = false, hasPending = false, allDone = true;
+    subs.forEach(s => {
+      if (s.status === 'delayed') hasDelayed = true;
+      if (s.status === 'ongoing') hasOngoing = true;
+      if (s.status === 'pending') hasPending = true;
+      if (s.status !== 'done') allDone = false;
+    });
+    if (allDone) return statusMap.done;
+    if (hasDelayed) return statusMap.delayed;
+    if (hasOngoing) return statusMap.ongoing;
+    return statusMap.pending;
+  }
+
+  // ===== Render =====
+  function renderAll() {
+    const tbody = document.getElementById('tableBody');
+    tbody.innerHTML = '';
+
+    if (projects.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 11;
+      td.className = 'empty-hint';
+      td.textContent = '暂无项目，点击上方「＋ 新增项目」开始添加';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      updateSummary();
+      return;
+    }
+
+    projects.forEach((proj, pi) => {
+      // ==================== PROJECT ROW ====================
+      const tr = document.createElement('tr');
+      tr.className = 'project-row';
+
+      // Col 1: Toggle icon
+      const tdToggle = document.createElement('td');
+      const toggleIcon = document.createElement('span');
+      toggleIcon.className = 'toggle-icon' + (proj.expanded ? '' : ' collapsed');
+      toggleIcon.textContent = '▶';
+      toggleIcon.onclick = () => toggleExpand(proj.id);
+      tdToggle.appendChild(toggleIcon);
+      tr.appendChild(tdToggle);
+
+      // Col 2: Name + action buttons
+      const tdName = document.createElement('td');
+      tdName.className = 'project-name-cell';
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = proj.name;
+      tdName.appendChild(nameSpan);
+      if (proj.subs.length > 0) {
+        const cnt = document.createElement('span');
+        cnt.className = 'project-sub-count';
+        cnt.textContent = '(' + proj.subs.length + '项)';
+        tdName.appendChild(cnt);
+      }
+      const addSubBtn = document.createElement('button');
+      addSubBtn.className = 'btn btn-xs btn-outline';
+      addSubBtn.style.cssText = 'margin-left:4px;';
+      addSubBtn.textContent = '＋子项目';
+      addSubBtn.onclick = (e) => { e.stopPropagation(); showAddSubModal(proj.id); };
+      tdName.appendChild(addSubBtn);
+      tr.appendChild(tdName);
+
+      // Col 3: Detail
+      const tdDetail = document.createElement('td');
+      tdDetail.style.cssText = 'text-align:left;font-size:12px;color:#666;';
+      const detInp = document.createElement('input');
+      detInp.type = 'text';
+      detInp.value = proj.detail || '';
+      detInp.className = 'table-input table-input-wide';
+      detInp.placeholder = '说明';
+      detInp.addEventListener('change', function() { proj.detail = this.value; saveData(); });
+      tdDetail.appendChild(detInp);
+      tr.appendChild(tdDetail);
+
+      // Col 4: Plan date
+      const tdPlan = document.createElement('td');
+      const planInp = makeInput('date', proj.planDate, 'max-width:105px');
+      planInp.addEventListener('change', function() { proj.planDate = this.value; saveData(); });
+      tdPlan.appendChild(planInp);
+      tr.appendChild(tdPlan);
+
+      // Col 5: Status
+      const tdStatus = document.createElement('td');
+      tdStatus.style.cssText = 'position:relative;';
+      const sw = document.createElement('div');
+      sw.className = 'status-wrap';
+      const badge = document.createElement('span');
+      // Determine status: if has subs, aggregate; else use own status
+      const effectiveStatus = (proj.subs.length > 0) ? aggregateStatus(proj.subs) : statusMap[proj.status];
+      const si = effectiveStatus || statusMap.pending;
+      badge.className = 'status-badge ' + si.cls;
+      badge.textContent = si.label;
+      // Menu
+      const menu = document.createElement('div');
+      menu.className = 'status-menu';
+      ['pending','ongoing','done','delayed'].forEach(k => {
+        const opt = document.createElement('div');
+        opt.className = 'opt';
+        opt.textContent = statusMap[k].label;
+        opt.onclick = (function(key) {
+          return function(e) {
+            e.stopPropagation();
+            // If has subs, update all subs AND project status
+            // If no subs, just update project status
+            if (proj.subs.length > 0) {
+              // Update project itself + all subs
+              proj.status = key;
+              // For aggregate consistency, also update subs
+              proj.subs.forEach(s => { s.status = key; });
+            } else {
+              proj.status = key;
+            }
+            saveData();
+            renderAll();
+          };
+        })(k);
+        menu.appendChild(opt);
+      });
+      badge.onclick = function(e) {
+        e.stopPropagation();
+        document.querySelectorAll('.status-menu.show').forEach(m => { if (m !== menu) m.classList.remove('show'); });
+        menu.classList.toggle('show');
+      };
+      sw.appendChild(badge);
+      sw.appendChild(menu);
+      tdStatus.appendChild(sw);
+      tr.appendChild(tdStatus);
+
+      // Col 6: Actual date
+      const tdActual = document.createElement('td');
+      const actInp = makeInput('date', proj.actualDate, 'max-width:105px');
+      actInp.addEventListener('change', function() { proj.actualDate = this.value; saveData(); });
+      tdActual.appendChild(actInp);
+      tr.appendChild(tdActual);
+
+      // Col 7: Person
+      const tdPerson = document.createElement('td');
+      const pInp = makeInput('text', proj.person, 'max-width:65px', '姓名');
+      pInp.addEventListener('change', function() { proj.person = this.value; saveData(); });
+      tdPerson.appendChild(pInp);
+      tr.appendChild(tdPerson);
+
+      // Col 8: Phone
+      const tdPhone = document.createElement('td');
+      const phInp = makeInput('text', proj.phone, '', '手机号');
+      phInp.addEventListener('change', function() { proj.phone = this.value; saveData(); });
+      tdPhone.appendChild(phInp);
+      tr.appendChild(tdPhone);
+
+      // Col 9: Escalation
+      const tdEscal = document.createElement('td');
+      const esInp = makeInput('text', proj.escal, 'max-width:65px', '上级姓名');
+      esInp.addEventListener('change', function() { proj.escal = this.value; saveData(); });
+      tdEscal.appendChild(esInp);
+      tr.appendChild(tdEscal);
+
+      // Col 10: Note
+      const tdNote = document.createElement('td');
+      const nInp = makeInput('text', proj.note, 'min-width:70px', '备注');
+      nInp.addEventListener('change', function() { proj.note = this.value; saveData(); });
+      tdNote.appendChild(nInp);
+      tr.appendChild(tdNote);
+
+      // Col 11: Delete
+      const tdDel = document.createElement('td');
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-xs btn-danger-outline';
+      delBtn.textContent = '✕';
+      delBtn.title = '删除项目';
+      delBtn.onclick = () => deleteProject(proj.id);
+      tdDel.appendChild(delBtn);
+      tr.appendChild(tdDel);
+
+      tbody.appendChild(tr);
+
+      // ==================== SUB ROWS ====================
+      if (proj.expanded && proj.subs.length > 0) {
+        proj.subs.forEach(sub => {
+          const sRow = document.createElement('tr');
+          sRow.className = 'sub-row';
+
+          // Col 1: indent
+          const sTd1 = document.createElement('td');
+          const indent = document.createElement('span');
+          indent.className = 'sub-indent';
+          indent.textContent = '└';
+          sTd1.appendChild(indent);
+          sRow.appendChild(sTd1);
+
+          // Col 2: Name
+          const sTdName = document.createElement('td');
+          sTdName.style.cssText = 'text-align:left;font-size:12px;';
+          sTdName.textContent = '· ' + sub.name;
+          sRow.appendChild(sTdName);
+
+          // Col 3: Detail
+          const sTdDetail = document.createElement('td');
+          sTdDetail.style.cssText = 'text-align:left;font-size:11px;color:#888;';
+          const sDet = document.createElement('input');
+          sDet.type = 'text';
+          sDet.value = sub.detail || '';
+          sDet.className = 'table-input table-input-wide';
+          sDet.placeholder = '说明';
+          sDet.addEventListener('change', function() { sub.detail = this.value; saveData(); });
+          sTdDetail.appendChild(sDet);
+          sRow.appendChild(sTdDetail);
+
+          // Col 4: Plan date
+          const sTdPlan = document.createElement('td');
+          const sPlan = makeInput('date', sub.planDate, 'max-width:105px');
+          sPlan.addEventListener('change', function() { sub.planDate = this.value; saveData(); });
+          sTdPlan.appendChild(sPlan);
+          sRow.appendChild(sTdPlan);
+
+          // Col 5: Status
+          const sTdStatus = document.createElement('td');
+          sTdStatus.style.cssText = 'position:relative;';
+          const ssw = document.createElement('div');
+          ssw.className = 'status-wrap';
+          const sBadge = document.createElement('span');
+          const si2 = statusMap[sub.status] || statusMap.pending;
+          sBadge.className = 'status-badge ' + si2.cls;
+          sBadge.textContent = si2.label;
+          const sMenu = document.createElement('div');
+          sMenu.className = 'status-menu';
+          ['pending','ongoing','done','delayed'].forEach(k => {
+            const opt = document.createElement('div');
+            opt.className = 'opt';
+            opt.textContent = statusMap[k].label;
+            opt.onclick = (function(key) {
+              return function(e) { e.stopPropagation(); sub.status = key; saveData(); renderAll(); };
+            })(k);
+            sMenu.appendChild(opt);
+          });
+          sBadge.onclick = function(e) {
+            e.stopPropagation();
+            document.querySelectorAll('.status-menu.show').forEach(m => { if (m !== sMenu) m.classList.remove('show'); });
+            sMenu.classList.toggle('show');
+          };
+          ssw.appendChild(sBadge);
+          ssw.appendChild(sMenu);
+          sTdStatus.appendChild(ssw);
+          sRow.appendChild(sTdStatus);
+
+          // Col 6: Actual date
+          const sTdActual = document.createElement('td');
+          const sAct = makeInput('date', sub.actualDate, 'max-width:105px');
+          sAct.addEventListener('change', function() { sub.actualDate = this.value; saveData(); });
+          sTdActual.appendChild(sAct);
+          sRow.appendChild(sTdActual);
+
+          // Col 7: Person
+          const sTdPerson = document.createElement('td');
+          const sPer = makeInput('text', sub.person, 'max-width:65px', '姓名');
+          sPer.addEventListener('change', function() { sub.person = this.value; saveData(); });
+          sTdPerson.appendChild(sPer);
+          sRow.appendChild(sTdPerson);
+
+          // Col 8: Phone
+          const sTdPhone = document.createElement('td');
+          const sPh = makeInput('text', sub.phone, '', '手机号');
+          sPh.addEventListener('change', function() { sub.phone = this.value; saveData(); });
+          sTdPhone.appendChild(sPh);
+          sRow.appendChild(sTdPhone);
+
+          // Col 9: Escalation
+          const sTdEscal = document.createElement('td');
+          const sEs = makeInput('text', sub.escal, 'max-width:65px', '上级姓名');
+          sEs.addEventListener('change', function() { sub.escal = this.value; saveData(); });
+          sTdEscal.appendChild(sEs);
+          sRow.appendChild(sTdEscal);
+
+          // Col 10: Note
+          const sTdNote = document.createElement('td');
+          const sN = makeInput('text', sub.note, 'min-width:70px', '备注');
+          sN.addEventListener('change', function() { sub.note = this.value; saveData(); });
+          sTdNote.appendChild(sN);
+          sRow.appendChild(sTdNote);
+
+          // Col 11: Delete
+          const sTdDel = document.createElement('td');
+          const sDel = document.createElement('button');
+          sDel.className = 'btn btn-xs btn-danger-outline';
+          sDel.textContent = '✕';
+          sDel.title = '删除子项目';
+          sDel.onclick = () => deleteSub(proj.id, sub.id);
+          sTdDel.appendChild(sDel);
+          sRow.appendChild(sTdDel);
+
+          tbody.appendChild(sRow);
+        });
+      }
+    });
+
+    updateSummary();
+  }
+
+  function makeInput(type, value, extraStyle, placeholder) {
+    const inp = document.createElement('input');
+    inp.type = type;
+    inp.value = value || '';
+    inp.className = 'table-input';
+    if (extraStyle) inp.style.cssText = extraStyle;
+    if (placeholder) inp.placeholder = placeholder;
+    return inp;
+  }
+
+  function updateSummary() {
+    const total = projects.length;
+    let done = 0, ongoing = 0, pending = 0, delayed = 0;
+    projects.forEach(p => {
+      let st;
+      if (p.subs.length > 0) {
+        const s = aggregateStatus(p.subs);
+        if (s === statusMap.done) st = 'done';
+        else if (s === statusMap.ongoing) st = 'ongoing';
+        else if (s === statusMap.delayed) st = 'delayed';
+        else st = 'pending';
+      } else {
+        st = p.status;
+      }
+      if (st === 'done') done++;
+      else if (st === 'ongoing') ongoing++;
+      else if (st === 'delayed') delayed++;
+      else pending++;
+    });
+    document.getElementById('sTotal').textContent = total;
+    document.getElementById('sDone').textContent = done;
+    document.getElementById('sOngoing').textContent = ongoing;
+    document.getElementById('sPending').textContent = pending;
+    document.getElementById('sDelayed').textContent = delayed;
+  }
+
+  // ===== Close status menus on outside click =====
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('.status-wrap')) {
+      document.querySelectorAll('.status-menu.show').forEach(m => m.classList.remove('show'));
+    }
+  });
+
+  // ===== Init =====
+  projects = loadData();
+  renderAll();
+
+})();
+</script>
+</body>
+</html>
